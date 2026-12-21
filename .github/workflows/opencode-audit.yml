@@ -211,6 +211,7 @@ jobs:
         with:
           name: opencode-audit-${{ github.run_id }}
           path: ${{ github.workspace }}/.audit/
+          include-hidden-files: true
           retention-days: 14
 
       - name: Run OpenCode audit
