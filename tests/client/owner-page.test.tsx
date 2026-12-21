@@ -99,9 +99,28 @@ function typeFilter(): HTMLSelectElement {
   }) as HTMLSelectElement;
 }
 
+function storageSnapshot() {
+  return {
+    localStorage: Object.fromEntries(
+      Array.from({ length: localStorage.length }, (_, index) => {
+        const key = localStorage.key(index);
+        return [key, key === null ? null : localStorage.getItem(key)];
+      }),
+    ),
+    sessionStorage: Object.fromEntries(
+      Array.from({ length: sessionStorage.length }, (_, index) => {
+        const key = sessionStorage.key(index);
+        return [key, key === null ? null : sessionStorage.getItem(key)];
+      }),
+    ),
+  };
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear();
+  sessionStorage.clear();
 });
 
 it("не пишет выбранный тип в URL и сбрасывает его при переходе между вкладками", async () => {
@@ -112,12 +131,14 @@ it("не пишет выбранный тип в URL и сбрасывает е�
 
   await screen.findByRole("combobox", { name: "Тип встречи" });
   expect(screen.getByTestId("location")).toHaveTextContent("/owner");
+  const storageBefore = storageSnapshot();
 
   await user.selectOptions(typeFilter(), String(deep.id));
 
   expect(typeFilter()).toHaveValue(String(deep.id));
   expect(screen.getByTestId("location")).toHaveTextContent("/owner");
   expect(screen.getByTestId("location")).not.toHaveTextContent("type");
+  expect(storageSnapshot()).toEqual(storageBefore);
 
   await user.click(screen.getByRole("tab", { name: "Типы встреч" }));
 
