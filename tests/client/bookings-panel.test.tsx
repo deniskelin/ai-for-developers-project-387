@@ -410,6 +410,9 @@ describe("фильтр предстоящих встреч по типу", () =>
       expect(
         await screen.findByRole("combobox", { name: "Тип встречи" }),
       ).toBeInTheDocument();
+      expect(
+        Array.from(typeFilter().options).map((option) => option.textContent),
+      ).toEqual(["Все типы", "Знакомство"]);
       expect(screen.getByText("Записей: 1")).toBeInTheDocument();
       expectVisibleGuest("Анна");
 

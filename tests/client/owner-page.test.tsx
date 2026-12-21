@@ -130,14 +130,14 @@ it("не пишет выбранный тип в URL и сбрасывает е�
   renderOwnerPage();
 
   await screen.findByRole("combobox", { name: "Тип встречи" });
-  expect(screen.getByTestId("location")).toHaveTextContent("/owner");
+  const locationBefore = screen.getByTestId("location").textContent;
+  expect(locationBefore).toBe("/owner");
   const storageBefore = storageSnapshot();
 
   await user.selectOptions(typeFilter(), String(deep.id));
 
   expect(typeFilter()).toHaveValue(String(deep.id));
-  expect(screen.getByTestId("location")).toHaveTextContent("/owner");
-  expect(screen.getByTestId("location")).not.toHaveTextContent("type");
+  expect(screen.getByTestId("location").textContent).toBe(locationBefore);
   expect(storageSnapshot()).toEqual(storageBefore);
 
   await user.click(screen.getByRole("tab", { name: "Типы встреч" }));
