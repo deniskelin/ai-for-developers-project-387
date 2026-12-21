@@ -12,6 +12,7 @@ data/
 
 # Тесты и инструменты
 coverage/
+.audit/
 test-results/
 playwright-report/
 blob-report/
