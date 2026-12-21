@@ -470,6 +470,39 @@ describe("отмена брони при выбранном типе", () => {
     expectHiddenGuest("Анна");
   });
 
+  it("сбрасывает незавершённое подтверждение отмены при смене фильтра", async () => {
+    stubApi({
+      bookings: [anna, maria],
+      meetingTypes: [intro, deep],
+    });
+    const user = userEvent.setup();
+
+    renderPanel();
+    const filter = await waitForPanel();
+
+    await user.click(screen.getAllByRole("button", { name: "Отменить" })[0]);
+
+    expect(screen.getAllByText("Точно отменить?")).not.toHaveLength(0);
+
+    await user.selectOptions(filter, String(deep.id));
+
+    expect(screen.queryByText("Точно отменить?")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Да" }),
+    ).not.toBeInTheDocument();
+    expect(filter).toHaveValue(String(deep.id));
+    expectVisibleGuest("Мария");
+    expectHiddenGuest("Анна");
+
+    await user.selectOptions(filter, "");
+
+    expect(screen.queryByText("Точно отменить?")).not.toBeInTheDocument();
+    expect(filter).toHaveValue("");
+    expect(screen.getByText("Записей: 2")).toBeInTheDocument();
+    expectVisibleGuest("Анна");
+    expectVisibleGuest("Мария");
+  });
+
   it("ошибка отмены показывается отдельным алертом и не сбрасывает фильтр", async () => {
     stubApi({
       bookings: [anna, maria],
