@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0](https://github.com/deniskelin/ai-for-developers-project-387/compare/v0.4.1...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* добавить авторевью PR и лимит запусков агента ([bd056cc](https://github.com/deniskelin/ai-for-developers-project-387/commit/bd056ccec762ebab9c6676124c13229b4a57f6a7))
+* добавить авторевью PR и лимит запусков агента ([3ef23aa](https://github.com/deniskelin/ai-for-developers-project-387/commit/3ef23aaf40503b82cafe851a8f61e6a340579a8a)), refs [#12](https://github.com/deniskelin/ai-for-developers-project-387/issues/12)
+* добавить автотриаж новых issue ([5991cdb](https://github.com/deniskelin/ai-for-developers-project-387/commit/5991cdbd575bf93a772d41088a93fd0680628a60))
+* добавить автотриаж новых issue ([40d4e16](https://github.com/deniskelin/ai-for-developers-project-387/commit/40d4e163736b5663b93f1b0a638a3c05342e7e18)), refs [#8](https://github.com/deniskelin/ai-for-developers-project-387/issues/8)
+* настроить OpenCode-агента в GitHub Actions ([701d402](https://github.com/deniskelin/ai-for-developers-project-387/commit/701d402f5d4363dabf4664277e1e83bb2177a608)), refs [#1](https://github.com/deniskelin/ai-for-developers-project-387/issues/1)
+* регулярный Lighthouse-аудит по расписанию ([#18](https://github.com/deniskelin/ai-for-developers-project-387/issues/18)) ([dcdb41e](https://github.com/deniskelin/ai-for-developers-project-387/commit/dcdb41ea603bee3d8ba61d930d39a6b94a2e5b6a)), refs [#17](https://github.com/deniskelin/ai-for-developers-project-387/issues/17)
+* фильтр предстоящих встреч по типу встречи ([#14](https://github.com/deniskelin/ai-for-developers-project-387/issues/14)) ([48806e6](https://github.com/deniskelin/ai-for-developers-project-387/commit/48806e61eebf877d6431feec446cc4c11bf24b2b))
+
+
+### Bug Fixes
+
+* загружать скрытый каталог отчёта аудита в артефакт ([#20](https://github.com/deniskelin/ai-for-developers-project-387/issues/20)) ([a351acf](https://github.com/deniskelin/ai-for-developers-project-387/commit/a351acfe5428d38d08ec8b33c3a9ab63cb805fce)), refs [#17](https://github.com/deniskelin/ai-for-developers-project-387/issues/17)
+* запускать CI на pull_request к master ([#25](https://github.com/deniskelin/ai-for-developers-project-387/issues/25)) ([6573dd7](https://github.com/deniskelin/ai-for-developers-project-387/commit/6573dd7943a790e84793cc676bbb505ead115542)), refs [#3](https://github.com/deniskelin/ai-for-developers-project-387/issues/3)
+* исправить бюджет запусков и изоляцию авторевью ([bd1d19c](https://github.com/deniskelin/ai-for-developers-project-387/commit/bd1d19c2a74006f995e816fb1410dd11802d19bd)), refs [#12](https://github.com/deniskelin/ai-for-developers-project-387/issues/12)
+* не требовать REVIEW.md в базовой ветке до его появления ([d070de1](https://github.com/deniskelin/ai-for-developers-project-387/commit/d070de1cda48ed6c5026ab8f97946097ba188e6c)), refs [#12](https://github.com/deniskelin/ai-for-developers-project-387/issues/12)
+* передавать репозиторий в gh-командах отчёта об ошибке ([94ed286](https://github.com/deniskelin/ai-for-developers-project-387/commit/94ed2863dbc719f11dce65a3052b811b0ca51c6b))
+* передавать репозиторий в gh-командах отчёта об ошибке ([cfd2660](https://github.com/deniskelin/ai-for-developers-project-387/commit/cfd26600172fced8b9071639647350ba2f001df8)), refs [#12](https://github.com/deniskelin/ai-for-developers-project-387/issues/12)
+* публиковать infra-отчёт при сбое guard-шага ([8e3ec1e](https://github.com/deniskelin/ai-for-developers-project-387/commit/8e3ec1ea637d5cc1d205a577277fa2010a0639a4)), refs [#12](https://github.com/deniskelin/ai-for-developers-project-387/issues/12)
+
 ## [0.4.1](https://github.com/deniskelin/ai-for-developers-project-386/compare/v0.4.0...v0.4.1) (2026-12-13)
 
 
