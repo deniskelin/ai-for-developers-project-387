@@ -131,3 +131,46 @@ test("фильтр предстоящих встреч работает в бр�
   await expect(page.getByRole("row").filter({ hasText: guestA })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: guestB })).toBeVisible();
 });
+
+test("фильтр доступен на мобильной раскладке и управляется с клавиатуры", async ({
+  page,
+  request,
+}) => {
+  const typeA = await createMeetingType(
+    request,
+    uniqueTitle("E2E-мобильный-А"),
+  );
+  const typeB = await createMeetingType(
+    request,
+    uniqueTitle("E2E-мобильный-Б"),
+  );
+  const guestA = uniqueTitle("Мобильный гость А");
+  const guestB = uniqueTitle("Мобильный гость Б");
+  const slots = await availableSlots(request, typeA.id);
+
+  expect(slots.length).toBeGreaterThanOrEqual(2);
+
+  await bookSlot(request, typeA.id, slots[0], guestA);
+  await bookSlot(request, typeB.id, slots[1], guestB);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/owner");
+
+  const filter = page.getByRole("combobox", { name: "Тип встречи" });
+
+  await expect(filter).toBeVisible();
+  await filter.focus();
+  await expect(filter).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(filter).not.toHaveValue("");
+
+  await filter.selectOption(String(typeA.id));
+  await expect(filter).toHaveValue(String(typeA.id));
+  await expect(page.getByText(guestA).last()).toBeVisible();
+  await expect(page.getByText(guestB)).toHaveCount(0);
+
+  await filter.selectOption("");
+  await expect(filter).toHaveValue("");
+  await expect(page.getByText(guestA).last()).toBeVisible();
+  await expect(page.getByText(guestB).last()).toBeVisible();
+});
