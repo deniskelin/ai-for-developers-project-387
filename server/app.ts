@@ -36,6 +36,12 @@ export function createApp(db: Db, options: AppOptions = {}): Express {
     res.json({ status: "ok" });
   });
 
+  app.get("/robots.txt", (_req, res) => {
+    res
+      .type("text/plain")
+      .send(["User-agent: *", "Allow: /", "Disallow: /owner", ""].join("\n"));
+  });
+
   app.get("/api/meeting-types", (_req, res) => {
     res.json(listMeetingTypes(db));
   });
