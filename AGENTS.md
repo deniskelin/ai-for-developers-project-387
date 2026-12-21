@@ -46,7 +46,12 @@ Git-хуки: `pre-commit` запускает `npm run check` (то же, что
 - `.github/workflows/opencode.yml` — агент в GitHub Actions: команды `/oc` и
   `/opencode` в issue/PR, установка закреплённого `@opencode/cli@2.5.1`,
   скиллы из `mattpocock/skills` в `~/.agents/skills` и проектные скиллы из
-  `.agents/skills/`. Подробности — в README, раздел «Агент в GitHub».
+  `.agents/skills/`, лимит 3 попыток на PR по истории Actions. Подробности —
+  в README, раздел «Агент в GitHub».
+- `.github/workflows/opencode-review.yml` — независимое авторевью PR по
+  критериям `REVIEW.md` с ограниченными правами и без изменения кода.
+- `.github/pull_request_template.md` — шаблон PR с проверками, риском,
+  способом отката и влиянием на данные.
 
 ## Браузерный E2E
 
