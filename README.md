@@ -220,8 +220,8 @@ opencode mcp list         # состояние серверов
 - **Права задания:** `contents: read`, `issues: read`, `actions: read`, `checks: read`, `statuses: read`, `pull-requests: write`; на уровне workflow `permissions: {}`. Комментарий ревью публикуется отдельным шагом через `GITHUB_TOKEN` командой `gh pr comment`.
 - **Ограничения агента:** `OPENCODE_CONFIG_CONTENT` запрещает правки и разрешает в оболочке только читающие команды (`gh pr view`, `gh pr diff`, `gh pr checks`, `gh issue view`, `gh run view`, чтение комментариев/ревью через `gh api`, `git diff`, `git log`, `git show`, `git status`). В запросе ревьюеру сказано выполнять команды без конвейеров.
 - **Критерии ревью:** агент читает `AGENTS.md` и `REVIEW.md`, сверяет diff, спецификацию, тикеты и согласование из описания PR, проверяет CI и оставляет замечания в формате «файл, строка, условие ошибки, последствие» либо прямо сообщает, что подтверждённых дефектов нет. Код авторевью не меняет.
-- **Модель и ограничения запуска:** `opencode/deepseek-v4.1-flash`, CLI закреплён `@opencode/cli@2.5.1`; у задания `timeout-minutes: 20`, у шага ревью — 15 минут; `concurrency` по номеру PR с `cancel-in-progress: true` отменяет устаревшее ревью после нового push.
-- **Где смотреть результаты:** вкладка Actions → workflow `opencode-review`, комментарий ревьюера в pull request.
+- **Модель и ограничения запуска:** `opencode/deepseek-v4.1-flash`, CLI закреплён `@opencode/cli@2.5.1`; у задания `timeout-minutes: 25`, у шага ревью — 22 минуты; `concurrency` по номеру PR с `cancel-in-progress: true` отменяет устаревшее ревью после нового push. При ошибке CLI или пустом текстовом ответе выполняется один повтор, а диагностика `opencode-review-*.jsonl` сохраняется артефактом `opencode-review-<PR>-<run_id>`.
+- **Где смотреть результаты:** вкладка Actions → workflow `opencode-review`, комментарий ревьюера в pull request и артефакт диагностики при сбое.
 
 ### Шаблон pull request и критерии ревью
 
@@ -262,6 +262,8 @@ mise run check
 Команда запускает линтер, проверку и перегенерацию артефактов контракта, проверку типов, тесты, сборку, дымовой тест и браузерный E2E. Дымовой тест собирает приложение, стартует сервер, проходит сценарий записи (создание типа → слот → бронь → отмена) и проверяет `/health`, `/` и `/booking`. E2E (`tests/e2e`) — Playwright с Chromium: поднимает собранный сервер на свободном порту (случайный из 4000–4999, `E2E_PORT` переопределяет) с базой в памяти и проходит два сценария в настоящем браузере — гость записывается и видит подтверждение, а занятый слот даёт конфликт и возврат к выбору времени; ответы API не подменяются. Ту же команду вызывает GitHub Actions на каждый push (`.github/workflows/ci.yml`), там Chromium ставится до проверок. Для чистой установки зависимостей — `mise run ci`.
 
 Git-хуки ставятся автоматически после `mise install`: `pre-commit` запускает `npm run check` — значит, и E2E; поэтому на свежем клоне сначала `mise run install`, иначе хуку не хватит Chromium. `commit-msg` проверяет формат коммита. Коммиты — [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:` и т. д.). Правила проекта — в `AGENTS.md`.
+
+Доказательство red → green для нового поведения фильтра сохранено в CI на временной ветке `evidence/red-green-filter` (master не менялся): [красный прогон](https://github.com/deniskelin/ai-for-developers-project-387/actions/runs/50884914430) с намеренно отключённой фильтрацией падает на `tests/client/bookings-panel.test.tsx`, [зелёный прогон](https://github.com/deniskelin/ai-for-developers-project-387/actions/runs/50885134549) после восстановления фильтрации проходит полностью.
 
 ## Релизы
 
