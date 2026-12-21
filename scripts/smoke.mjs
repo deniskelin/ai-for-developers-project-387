@@ -35,12 +35,59 @@ function postJson(pathname, body) {
   });
 }
 
+function parseMetaTags(html) {
+  const tags = html.match(/<meta\b[^>]*>/gi) ?? [];
+
+  return tags.map((tag) => {
+    const attributes = {};
+    const body = tag
+      .replace(/^<meta\b/i, "")
+      .replace(/\/?>$/, "")
+      .trim();
+    const pattern =
+      /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let match = pattern.exec(body);
+
+    while (match !== null) {
+      const name = match[1].toLowerCase();
+      const value = match[2] ?? match[3] ?? match[4] ?? "";
+      attributes[name] = value;
+      match = pattern.exec(body);
+    }
+
+    return attributes;
+  });
+}
+
+function assertMetaDescription(html, pathname) {
+  const descriptions = parseMetaTags(html).filter(
+    (attributes) => attributes.name?.toLowerCase() === "description",
+  );
+
+  if (descriptions.length !== 1) {
+    throw new Error(
+      `Ожидался ровно один meta description на ${pathname}, найдено ${descriptions.length}`,
+    );
+  }
+
+  const content = (descriptions[0].content ?? "").trim();
+  const words = content.split(/\s+/).filter(Boolean);
+
+  if (content.length < 20 || words.length < 4 || !/[А-Яа-яЁё]/.test(content)) {
+    throw new Error(
+      `Meta description на ${pathname} пустой или не на русском: ${JSON.stringify(content)}`,
+    );
+  }
+}
+
 async function assertClientPage(pathname) {
   const response = await fetch(`http://127.0.0.1:${port}${pathname}`);
   const html = await response.text();
   if (response.status !== 200 || !html.includes('id="root"')) {
     throw new Error(`Собранный клиент не отдаётся на ${pathname}`);
   }
+
+  assertMetaDescription(html, pathname);
 }
 
 async function assertRobotsTxt() {
