@@ -20,6 +20,7 @@ import {
   getMeetingType,
   listMeetingTypes,
 } from "./meeting-types";
+import { ROBOTS_TXT } from "./robots";
 import { getSlotsForType } from "./slots";
 
 export type AppOptions = {
@@ -34,6 +35,10 @@ export function createApp(db: Db, options: AppOptions = {}): Express {
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
+  });
+
+  app.get("/robots.txt", (_req, res) => {
+    res.type("text/plain").send(ROBOTS_TXT);
   });
 
   app.get("/api/meeting-types", (_req, res) => {

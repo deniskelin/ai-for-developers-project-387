@@ -43,6 +43,34 @@ async function assertClientPage(pathname) {
   }
 }
 
+async function assertRobotsTxt() {
+  const response = await fetch(`http://127.0.0.1:${port}/robots.txt`);
+  const body = await response.text();
+  const contentType = response.headers.get("content-type") ?? "";
+  const directives = ["User-agent: *", "Allow: /", "Disallow: /owner"];
+  let previousIndex = -1;
+
+  for (const directive of directives) {
+    const index = body.indexOf(directive);
+    if (index === -1 || index <= previousIndex) {
+      throw new Error(
+        `robots.txt не содержит директивы ${directive} в нужном порядке: ${JSON.stringify(body)}`,
+      );
+    }
+    previousIndex = index;
+  }
+
+  if (
+    response.status !== 200 ||
+    !/^text\/plain\b/.test(contentType) ||
+    /<html|<!doctype/i.test(body)
+  ) {
+    throw new Error(
+      `Неожиданный ответ /robots.txt: ${response.status} ${contentType} ${JSON.stringify(body)}`,
+    );
+  }
+}
+
 try {
   let health = null;
 
@@ -147,8 +175,11 @@ try {
 
   await assertClientPage("/");
   await assertClientPage("/booking");
+  await assertRobotsTxt();
 
-  console.log("Smoke OK: сценарий записи, /health, / и /booking отвечают 200");
+  console.log(
+    "Smoke OK: сценарий записи, /health, /, /booking и /robots.txt отвечают 200",
+  );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
