@@ -1,0 +1,103 @@
+name: PR browser verification
+
+# Независимая браузерная проверка PR из точного head SHA без секрета модели.
+# Артефакт содержит trace, результат и SHA, который сверяется перед мержем.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-browser-verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact PR head SHA
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Record actual checked out SHA
+        run: |
+          set -euo pipefail
+          actual_sha=$(git rev-parse HEAD)
+          echo "$actual_sha" > "$RUNNER_TEMP/verified-sha.txt"
+          echo "Checked out SHA: $actual_sha"
+          echo "Expected PR head SHA: ${{ github.event.pull_request.head.sha }}"
+          if [ "$actual_sha" != "${{ github.event.pull_request.head.sha }}" ]; then
+            echo "Checked out SHA does not match PR head SHA" >&2
+            exit 1
+          fi
+
+      - uses: jdx/mise-action@v5
+        with:
+          install: true
+          cache: true
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: playwright-${{ runner.os }}-
+
+      - name: Install Playwright Chromium
+        run: mise exec -- npx playwright install --with-deps chromium
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Build application
+        run: mise run build
+
+      - name: Run browser verification
+        id: verify
+        env:
+          PLAYWRIGHT_TRACE: "on"
+        run: |
+          set -euo pipefail
+          set +e
+          npx playwright test tests/e2e/filter.spec.ts --reporter=line 2>&1 | tee "$RUNNER_TEMP/playwright.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Write verification result
+        if: always()
+        run: |
+          set -euo pipefail
+          sha=$(cat "$RUNNER_TEMP/verified-sha.txt" 2>/dev/null || git rev-parse HEAD)
+          status="${{ steps.verify.outputs.status }}"
+          if [ "$status" = "0" ]; then
+            result="passed"
+          else
+            result="failed"
+          fi
+          printf '{"sha":"%s","result":"%s","headSha":"%s","workflowRun":"%s/%s/actions/runs/%s"}\n' \
+            "$sha" "$result" "${{ github.event.pull_request.head.sha }}" \
+            "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" \
+            > "$RUNNER_TEMP/verification-result.json"
+          cat "$RUNNER_TEMP/verification-result.json"
+
+      - name: Upload browser verification artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-browser-verify-${{ github.event.pull_request.head.sha }}
+          path: |
+            ${{ runner.temp }}/verification-result.json
+            ${{ runner.temp }}/verified-sha.txt
+            ${{ runner.temp }}/playwright.log
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
