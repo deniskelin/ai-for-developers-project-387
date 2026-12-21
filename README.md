@@ -172,6 +172,25 @@ opencode mcp list         # состояние серверов
 
 Без `GITHUB_TOKEN` сервер `github` не подключится, остальные команды и проверки работают как обычно. Для удалённых серверов без готового токена OpenCode проводит вход по OAuth сам: `/mcps` → сервер → вход в браузере; выданные токены хранятся вне репозитория и в конфигурацию не попадают.
 
+## Агент в GitHub (OpenCode)
+
+В репозитории настроен интерактивный агент OpenCode для GitHub Actions — файл `.github/workflows/opencode.yml`.
+
+- **События:** `issue_comment` и `pull_request_review_comment` с `types: [created]`. Реагирует на комментарии в issue и pull request, включая комментарии к строкам diff.
+- **Команды вызова:** `/oc` и `/opencode` в начале комментария или после пробела. Остальные комментарии задание не запускают.
+- **Доверенные авторы:** только логины из переменной репозитория `AGENT_USERS` (JSON-массив); комментарии ботов игнорируются, PR из fork не обрабатываются.
+- **Модель:** `opencode/deepseek-v4.1-flash`, CLI закреплён версией `@opencode/cli@2.5.1`.
+- **Назначение:** агент отвечает на команды в issue/PR, читает `AGENTS.md` и `docs/agents/`, работает с проектом и скиллами `to-spec`, `to-tickets`, `implement-spec`, может создавать ветки и pull request.
+- **Скиллы на раннере:** глобальные скиллы ставятся в `~/.agents/skills` командой `npx --yes skills@latest add mattpocock/skills --skill '*' --agent opencode --global --yes`; проектные лежат в `.agents/skills/`. Правило `external_directory` в `opencode.json` запрещает файловым инструментам выходить за репозиторий, кроме `~/.agents/skills/*`.
+- **Секреты и доступы:** `OPENCODE_API_KEY` — ключ модели; `AGENT_GITHUB_TOKEN` — fine-grained PAT с правами Contents: Read and write и Pull requests: Read and write. Комментарии и issue публикуются через `GITHUB_TOKEN` (`GH_TOKEN`), ветки и PR отправляются через `AGENT_GITHUB_TOKEN`.
+- **Где смотреть результаты:** вкладка Actions → workflow `opencode` (прогоны и логи), комментарии агента в issue/PR и созданные им pull request.
+
+Пример вызова в issue:
+
+```text
+/oc explain this issue
+```
+
 ## Проверки
 
 ```bash

@@ -38,9 +38,15 @@ Git-хуки: `pre-commit` запускает `npm run check` (то же, что
 - `mise.toml` — версии инструментов, переменные окружения, задачи и демоны.
 - `hk.pkl` — git-хуки: `pre-commit` гоняет `npm run check`, `commit-msg`
   проверяет Conventional Commits.
-- `opencode.json` — MCP-серверы проекта для OpenCode (`playwright`, `github`).
-  Секретов в файле нет: токен GitHub берётся из `GITHUB_TOKEN` через
-  `{env:GITHUB_TOKEN}`. Токены в конфигурацию не коммитятся.
+- `opencode.json` — MCP-серверы проекта для OpenCode (`playwright`, `github`)
+  и правило `external_directory`: файловым инструментам запрещено выходить за
+  репозиторий, кроме `~/.agents/skills/*`. Секретов в файле нет: токен GitHub
+  берётся из `GITHUB_TOKEN` через `{env:GITHUB_TOKEN}`. Токены в конфигурацию
+  не коммитятся.
+- `.github/workflows/opencode.yml` — агент в GitHub Actions: команды `/oc` и
+  `/opencode` в issue/PR, установка закреплённого `@opencode/cli@2.5.1`,
+  скиллы из `mattpocock/skills` в `~/.agents/skills` и проектные скиллы из
+  `.agents/skills/`. Подробности — в README, раздел «Агент в GitHub».
 
 ## Браузерный E2E
 
