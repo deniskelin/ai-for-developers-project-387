@@ -136,7 +136,10 @@ export function BookingsPanel({ onGoToTypes }: Props) {
     selectedTypeId === null
       ? null
       : (meetingTypes.find((type) => type.id === selectedTypeId) ?? null);
-  const visibleBookings = bookings;
+  const visibleBookings =
+    selectedTypeId === null
+      ? bookings
+      : bookings.filter((booking) => booking.meetingTypeId === selectedTypeId);
 
   if (bookings.length === 0 && selectedTypeId === null) {
     return (
