@@ -365,7 +365,7 @@ jobs:
             printf '%s\n' "$message"
           } > "$RUNNER_TEMP/failure-report.md"
           if [ "$is_pr" = "true" ]; then
-            gh pr comment "$number" --body-file "$RUNNER_TEMP/failure-report.md"
+            gh pr comment "$number" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/failure-report.md"
           else
-            gh issue comment "$number" --body-file "$RUNNER_TEMP/failure-report.md"
+            gh issue comment "$number" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/failure-report.md"
           fi
