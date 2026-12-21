@@ -77,6 +77,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           ISSUE_IS_PR: ${{ github.event.issue.pull_request != null }}
           EVENT_SHA: ${{ github.sha }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
           is_pr=false
@@ -96,10 +97,31 @@ jobs:
           if [ "$is_pr" = "true" ]; then
             last_sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq '.head.sha')
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" > "$RUNNER_TEMP/opencode-runs.json"
-            attempts=$(jq --arg title "opencode #${number}" '[.[].workflow_runs[] | select(.display_title == $title) | select(.conclusion != "skipped")] | map(.run_attempt // 1) | add // 0' "$RUNNER_TEMP/opencode-runs.json")
-            if [ "$attempts" -gt "$limit" ]; then
+            # Считаем уже израсходованные попытки до текущего запроса:
+            # - текущий запуск даёт (run_attempt - 1), чтобы Re-run расходовал попытку;
+            # - ожидающие в очереди (queued) и skipped запуски не считаются;
+            # - отменённые после старта, таймауты и ошибки агента считаются по run_attempt.
+            prior_attempts=$(jq --arg title "opencode #${number}" --arg run_id "$CURRENT_RUN_ID" '
+              [ .[].workflow_runs[]
+                | select(.display_title == $title)
+                | if (.id == ($run_id | tonumber)) then
+                    (.run_attempt - 1)
+                  elif (.status == "queued") then
+                    0
+                  elif (.conclusion == "skipped") then
+                    0
+                  else
+                    (.run_attempt // 1)
+                  end
+              ] | add // 0
+            ' "$RUNNER_TEMP/opencode-runs.json")
+            if [ "$prior_attempts" -ge "$limit" ]; then
               exhausted=true
               agent_allowed=false
+            fi
+            attempts="$prior_attempts"
+            if [ "$attempts" -gt "$limit" ]; then
+              attempts="$limit"
             fi
           else
             last_sha="$EVENT_SHA"
