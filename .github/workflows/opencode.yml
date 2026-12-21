@@ -283,7 +283,10 @@ jobs:
       # Отчёт без модели: успевает отработать после остановки агента по таймауту
       # или ошибке и публикует причину, последний SHA и ссылку на логи.
       - name: Report failure
-        if: always() && steps.guard.outputs.allowed == 'true'
+        # Отчёт нужен и при успешном guard для доверенного PR/issue, и при сбое
+        # самого guard (тогда allowed не заполнен, но это infra-ошибка). Для
+        # успешно распознанного fork-PR (allowed=false) отчёт не публикуется.
+        if: always() && (steps.guard.outputs.allowed == 'true' || steps.guard.outcome == 'failure')
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
