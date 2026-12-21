@@ -21,6 +21,8 @@ function pickPort(): number {
 
 const PORT = pickPort();
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+const trace =
+  process.env.PLAYWRIGHT_TRACE === "on" ? "on" : "on-first-retry";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -36,7 +38,7 @@ export default defineConfig({
     baseURL: BASE_URL,
     locale: "ru-RU",
     timezoneId: "Europe/Moscow",
-    trace: "on-first-retry",
+    trace,
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
