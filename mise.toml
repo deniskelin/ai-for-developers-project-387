@@ -1,0 +1,114 @@
+[settings]
+experimental = true
+
+[tools]
+node = "22.24.0"
+hk = "2.16.0"
+pitchfork = "2.38.0"
+
+[env]
+PORT = "3000"
+DB_PATH = "data/calendar.db"
+
+[hooks]
+# Подготовить зависимости при входе в проект (задача пропускается, если всё актуально).
+enter = { task = "install" }
+# Поставить git-хуки hk после установки инструментов.
+postinstall = { task = "hooks" }
+
+[tasks.install]
+description = "Установить npm-зависимости и Chromium для Playwright"
+run = "npm ci && npx playwright install chromium"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks.build]
+description = "Собрать клиент и сервер"
+depends = ["install"]
+run = "npm run build"
+sources = [
+  "client/**/*",
+  "server/**/*",
+  "shared/**/*",
+  "client/vite.config.ts",
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+]
+outputs = ["dist/**/*"]
+
+[tasks.lint]
+description = "Линтер и проверка форматирования"
+run = "npm run lint"
+
+[tasks.typecheck]
+description = "Проверка типов TypeScript"
+run = "npm run typecheck"
+
+[tasks.api]
+description = "Проверить контракт API на TypeSpec"
+run = "npm run api:check"
+
+[tasks."api:generate"]
+description = "Собрать OpenAPI и клиентский SDK из TypeSpec"
+run = "npm run api:generate"
+
+[tasks."api:verify"]
+description = "Перегенерировать артефакты контракта и проверить, что они закоммичены"
+run = "npm run api:verify"
+
+[tasks.test]
+description = "Юнит- и интеграционные тесты"
+run = "npm run test"
+
+[tasks."test:client"]
+description = "Клиентские тесты BookPage и BookingsPanel"
+run = "npm run test -- --project client"
+
+[tasks.smoke]
+description = "Собрать приложение и проверить запуск, API и отдачу страницы"
+depends = ["build"]
+run = "npm run smoke"
+
+[tasks.e2e]
+description = "Playwright: браузерный сценарий записи и конфликта против собранного сервера"
+depends = ["build"]
+run = "npm run e2e"
+
+[tasks."e2e:install"]
+description = "Поставить Chromium отдельно: зависимости с системными библиотеками (как в CI)"
+run = "npx playwright install --with-deps chromium"
+
+[tasks.check]
+description = "Все проверки: линтер, артефакты контракта, типы, тесты, дымовой тест, E2E"
+run = "npm run check"
+
+[tasks.ci]
+description = "Поставить зависимости и прогнать все проверки (как в CI; Chromium ставит install)"
+depends = ["install"]
+run = "npm run check"
+
+[tasks.format]
+description = "Линтер и форматирование с правками"
+run = "npm run lint:fix"
+
+[tasks.dev]
+description = "Запустить API и Vite как демоны mise"
+depends = ["install"]
+daemons = ["api", "web"]
+run = "echo 'API: http://localhost:3000, web: http://localhost:5173 (mise daemons ls, logs, stop)'"
+
+[tasks.hooks]
+description = "Установить git-хуки через hk"
+run = "hk install --mise"
+
+[daemons.api]
+run = "npm run dev:server"
+port = 3000
+ready_cmd = "curl -fsS http://127.0.0.1:3000/health"
+
+[daemons.web]
+run = "npm run dev:client -- --host 127.0.0.1 --port 5173"
+port = 5173
+depends = ["api"]
+ready_cmd = "curl -fsS http://127.0.0.1:5173"

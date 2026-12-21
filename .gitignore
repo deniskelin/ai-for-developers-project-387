@@ -1,0 +1,31 @@
+# Зависимости
+node_modules/
+
+# Сборка
+dist/
+
+# Локальная база
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Тесты и инструменты
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.env
+.env.*
+!.env.example
+
+# Сгенерированные артефакты контракта коммитятся: см. AGENTS.md
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# mise
+mise.local.toml

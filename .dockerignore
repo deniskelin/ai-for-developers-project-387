@@ -1,0 +1,15 @@
+node_modules
+dist
+data
+.git
+.github
+.gitignore
+coverage
+tests
+mise.toml
+hk.pkl
+AGENTS.md
+README.md
+*.log
+.env
+.env.*
