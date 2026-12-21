@@ -3,6 +3,7 @@ name: opencode
 # Агент отвечает на команды /oc и /opencode в issue и pull request.
 # Запускают его только доверенные авторы из переменной репозитория AGENT_USERS
 # (JSON-массив логинов). Комментарии ботов игнорируются.
+run-name: "opencode #${{ github.event.issue.number || github.event.pull_request.number }}"
 on:
   issue_comment:
     types: [created]
@@ -25,11 +26,12 @@ jobs:
        contains(github.event.comment.body, ' /opencode') ||
        startsWith(github.event.comment.body, '/opencode'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 18
     permissions:
       contents: read
       issues: write
       pull-requests: write
+      actions: read
     steps:
       # PR из fork не должен получать секреты и ключ модели. Проверяем источник
       # PR до checkout и запуска агента; для issue_comment код PR не исполняется,
@@ -63,8 +65,58 @@ jobs:
           fi
           echo "allowed=$allowed" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout repository
+      # Бюджет считается по истории запусков Actions (run_attempt), которую
+      # токен агента не может переписать: у AGENT_GITHUB_TOKEN нет прав Actions.
+      - name: Prepare run budget
+        id: budget
         if: steps.guard.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_IS_PR: ${{ github.event.issue.pull_request != null }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          is_pr=false
+          number="$ISSUE_NUMBER"
+          if [ -n "${PR_NUMBER:-}" ] && [ "$PR_NUMBER" != "null" ]; then
+            number="$PR_NUMBER"
+          fi
+          if [ "$EVENT_NAME" = "pull_request_review_comment" ]; then
+            is_pr=true
+          elif [ "$ISSUE_IS_PR" = "true" ]; then
+            is_pr=true
+          fi
+          limit=3
+          attempts=0
+          exhausted=false
+          agent_allowed=true
+          if [ "$is_pr" = "true" ]; then
+            last_sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq '.head.sha')
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" > "$RUNNER_TEMP/opencode-runs.json"
+            attempts=$(jq --arg title "opencode #${number}" '[.[].workflow_runs[] | select(.display_title == $title) | select(.conclusion != "skipped")] | map(.run_attempt // 1) | add // 0' "$RUNNER_TEMP/opencode-runs.json")
+            if [ "$attempts" -gt "$limit" ]; then
+              exhausted=true
+              agent_allowed=false
+            fi
+          else
+            last_sha="$EVENT_SHA"
+          fi
+          {
+            echo "is_pr=$is_pr"
+            echo "number=$number"
+            echo "last_sha=$last_sha"
+            echo "attempts=$attempts"
+            echo "limit=$limit"
+            echo "exhausted=$exhausted"
+            echo "agent_allowed=$agent_allowed"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        id: checkout
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         uses: actions/checkout@v7
         with:
           # Ветку и PR агент отправляет этим токеном, поэтому на его PR
@@ -73,18 +125,21 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
 
       - name: Setup Node
-        if: steps.guard.outputs.allowed == 'true'
+        id: setup_node
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: 24.x
 
       - name: Install OpenCode CLI
-        if: steps.guard.outputs.allowed == 'true'
+        id: install_cli
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         timeout-minutes: 3
         run: npm install --global @opencode/cli@2.5.1
 
       - name: Install skills
-        if: steps.guard.outputs.allowed == 'true'
+        id: install_skills
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         timeout-minutes: 3
         run: |
           set -euo pipefail
@@ -97,13 +152,15 @@ jobs:
           test -f ".agents/skills/implement-spec/SKILL.md"
 
       - name: Configure git author
-        if: steps.guard.outputs.allowed == 'true'
+        id: configure_git
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         run: |
           git config --global user.name "opencode-agent"
           git config --global user.email "opencode-agent@users.noreply.github.com"
 
       - name: Run OpenCode
-        if: steps.guard.outputs.allowed == 'true'
+        id: agent
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         timeout-minutes: 12
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -115,10 +172,20 @@ jobs:
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_PATH: ${{ github.event.comment.path }}
+          COMMENT_LINE: ${{ github.event.comment.line }}
+          COMMENT_START_LINE: ${{ github.event.comment.start_line }}
+          COMMENT_DIFF_HUNK: ${{ github.event.comment.diff_hunk }}
           # На раннере некому ответить на вопрос агента.
           OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}'
         run: |
           set -euo pipefail
+          if [ -z "${OPENCODE_API_KEY:-}" ]; then
+            echo "OPENCODE_API_KEY is missing" >&2
+            echo "exit_code=125" >> "$GITHUB_OUTPUT"
+            exit 125
+          fi
           {
             printf 'You are the coding agent of the repository %s, started by GitHub Actions.\n' "$GITHUB_REPOSITORY"
             printf 'A trusted human (%s) commented on issue or pull request #%s. The comment is your task.\n' "$COMMENT_AUTHOR" "$NUMBER"
@@ -132,14 +199,32 @@ jobs:
           Use `GH_TOKEN` (GITHUB_TOKEN) for comments and issues, for example `gh issue comment`, `gh issue create`, and gh commands used by skills. Use AGENT_GITHUB_TOKEN only for git push and creating pull requests.
           Never process pull requests from forks.
           Your final text is published as a comment by the workflow; provide a concise answer in the language of the comment.
-          Comment:
           PROMPT
-            printf '%s\n' "$COMMENT_BODY"
+            if [ "${EVENT_NAME:-}" = "pull_request_review_comment" ]; then
+              printf 'This is an inline review comment on file %s, line %s' "$COMMENT_PATH" "$COMMENT_LINE"
+              if [ -n "${COMMENT_START_LINE:-}" ] && [ "$COMMENT_START_LINE" != "$COMMENT_LINE" ]; then
+                printf ' (start line %s)' "$COMMENT_START_LINE"
+              fi
+              printf '. The diff context around the comment is:\n'
+              printf '%s\n\n' "$COMMENT_DIFF_HUNK"
+            fi
+            printf 'Comment:\n%s\n' "$COMMENT_BODY"
           } > "$RUNNER_TEMP/prompt.txt"
+          set +e
           timeout -k 10s 600s opencode run --standalone --auto --archived --model opencode/deepseek-v4.1-flash --format json "$(cat "$RUNNER_TEMP/prompt.txt")" > "$RUNNER_TEMP/opencode-output.json" < /dev/null
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
+            if grep -qiE "Reconnect OpenCode Console|invalid api key|unauthorized|OPENCODE_API_KEY" "$RUNNER_TEMP/opencode-output.json" 2>/dev/null; then
+              status=125
+            fi
+          fi
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
       - name: Publish answer
-        if: steps.guard.outputs.allowed == 'true'
+        id: publish
+        if: steps.guard.outputs.allowed == 'true' && steps.budget.outputs.agent_allowed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OUTPUT_FILE: ${{ runner.temp }}/opencode-output.json
@@ -169,4 +254,91 @@ jobs:
             gh pr comment "$NUMBER" --body-file "$RUNNER_TEMP/answer.md"
           else
             gh issue comment "$NUMBER" --body-file "$RUNNER_TEMP/answer.md"
+          fi
+
+      # Отчёт без модели: успевает отработать после остановки агента по таймауту
+      # или ошибке и публикует причину, последний SHA и ссылку на логи.
+      - name: Report failure
+        if: always() && steps.guard.outputs.allowed == 'true'
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_IS_PR: ${{ github.event.issue.pull_request != null }}
+          EVENT_SHA: ${{ github.sha }}
+          NUMBER_INPUT: ${{ steps.budget.outputs.number }}
+          SHA_INPUT: ${{ steps.budget.outputs.last_sha }}
+          IS_PR_INPUT: ${{ steps.budget.outputs.is_pr }}
+          BUDGET_EXHAUSTED: ${{ steps.budget.outputs.exhausted }}
+          ATTEMPTS: ${{ steps.budget.outputs.attempts }}
+          LIMIT: ${{ steps.budget.outputs.limit }}
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          AGENT_EXIT: ${{ steps.agent.outputs.exit_code }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          PREP_OK: ${{ steps.checkout.outcome == 'success' && steps.setup_node.outcome == 'success' && steps.install_cli.outcome == 'success' && steps.install_skills.outcome == 'success' && steps.configure_git.outcome == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          number="${NUMBER_INPUT:-}"
+          if [ -z "$number" ] || [ "$number" = "null" ]; then
+            number="${PR_NUMBER:-$ISSUE_NUMBER}"
+          fi
+          is_pr="${IS_PR_INPUT:-}"
+          if [ -z "$is_pr" ] || [ "$is_pr" = "null" ]; then
+            if [ "$EVENT_NAME" = "pull_request_review_comment" ] || [ "$ISSUE_IS_PR" = "true" ]; then
+              is_pr=true
+            else
+              is_pr=false
+            fi
+          fi
+          last_sha="${SHA_INPUT:-}"
+          if [ -z "$last_sha" ] || [ "$last_sha" = "null" ]; then
+            last_sha="$EVENT_SHA"
+          fi
+          reason=""
+          if [ "$BUDGET_EXHAUSTED" = "true" ]; then
+            reason="limit_exhausted"
+          elif [ "$PREP_OK" != "true" ]; then
+            reason="infra"
+          elif [ "$AGENT_OUTCOME" = "failure" ]; then
+            if [ "$AGENT_EXIT" = "124" ]; then
+              reason="timeout"
+            elif [ "$AGENT_EXIT" = "125" ]; then
+              reason="infra"
+            else
+              reason="agent_failed"
+            fi
+          elif [ "$AGENT_OUTCOME" = "success" ] && [ "$PUBLISH_OUTCOME" = "failure" ]; then
+            reason="infra"
+          fi
+          if [ -z "$reason" ]; then
+            exit 0
+          fi
+          case "$reason" in
+            limit_exhausted)
+              message="Лимит запусков агента для этого PR исчерпан (${ATTEMPTS} из ${LIMIT}). Автоматический вызов модели не выполнен. Статус: нужен человек."
+              ;;
+            timeout)
+              message="Вызов агента остановлен по таймауту. Статус: нужен человек."
+              ;;
+            infra)
+              message="Сбой подготовки инструмента или отсутствие ключа/доступа. Статус: нужен человек."
+              ;;
+            *)
+              message="Ошибка агента при выполнении команды. Статус: нужен человек."
+              ;;
+          esac
+          {
+            printf '> *Автоматический отчёт workflow.*\n\n'
+            printf '**Причина:** `%s`\n\n' "$reason"
+            printf '**Последний SHA:** `%s`\n\n' "$last_sha"
+            printf '**Логи запуска:** %s\n\n' "$RUN_URL"
+            printf '%s\n' "$message"
+          } > "$RUNNER_TEMP/failure-report.md"
+          if [ "$is_pr" = "true" ]; then
+            gh pr comment "$number" --body-file "$RUNNER_TEMP/failure-report.md"
+          else
+            gh issue comment "$number" --body-file "$RUNNER_TEMP/failure-report.md"
           fi
