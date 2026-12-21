@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/deniskelin/ai-for-developers-project-387/compare/v0.5.0...v0.5.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* добавить статический meta description в HTML-оболочку ([#34](https://github.com/deniskelin/ai-for-developers-project-387/issues/34)) ([8b8d34c](https://github.com/deniskelin/ai-for-developers-project-387/commit/8b8d34c0480a460ac9c72b46f272376703d027ba))
+* отдавать robots.txt как text/plain ([#33](https://github.com/deniskelin/ai-for-developers-project-387/issues/33)) ([373cf49](https://github.com/deniskelin/ai-for-developers-project-387/commit/373cf4990f3a9867733cdf75fef8b643d8867360))
+
 ## [0.5.0](https://github.com/deniskelin/ai-for-developers-project-387/compare/v0.4.1...v0.5.0) (2026-12-21)
 
 
